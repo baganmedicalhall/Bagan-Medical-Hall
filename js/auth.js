@@ -1413,13 +1413,31 @@ const Auth = {
     const primaryCol = g.primaryColor || '#0284c7';
     const secondaryCol = g.secondaryColor || '#0f766e';
     const logoColoredPath = g.logoColored || 'website_images/default-logo-colored.svg';
-    const logoColoredData = g.logoColoredData || '';
+    const logoColoredData = (g.logoColoredData && (!g.logoColoredData.startsWith('data:image/svg') || !/default-logo/i.test(g.logoColoredData))) ? g.logoColoredData : '';
     const logoWhitePath = g.logoWhite || 'website_images/default-logo-white.svg';
-    const logoWhiteData = g.logoWhiteData || '';
+    const logoWhiteData = (g.logoWhiteData && (!g.logoWhiteData.startsWith('data:image/svg') || !/default-logo/i.test(g.logoWhiteData))) ? g.logoWhiteData : '';
     const fallbackLogoPath = g.fallbackLogoImage || 'website_images/default-logo-fallback.svg';
     const fallbackLogoData = g.fallbackLogoData || '';
     const fallbackType = g.fallbackType || 'image';
     const logoText = g.logo || 'Rx';
+
+    const hasCustomColored = Boolean(
+      g.logoColored &&
+      !/default-logo-colored\.svg$/i.test(g.logoColored) &&
+      !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoColored)
+    );
+    const resolvedColoredSrc = hasCustomColored
+      ? g.logoColored
+      : (logoColoredData || logoColoredPath);
+
+    const hasCustomWhite = Boolean(
+      g.logoWhite &&
+      !/default-logo-white\.svg$/i.test(g.logoWhite) &&
+      !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoWhite)
+    );
+    const resolvedWhiteSrc = hasCustomWhite
+      ? g.logoWhite
+      : (logoWhiteData || logoWhitePath);
 
     const priSwatches = ['#0284c7', '#2563eb', '#059669', '#7c3aed', '#0f172a', '#e11d48', '#d97706'];
     const secSwatches = ['#0f766e', '#06b6d4', '#10b981', '#8b5cf6', '#f59e0b', '#64748b', '#475569'];
@@ -1467,7 +1485,7 @@ const Auth = {
                 <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <!-- Preview Box with clean white background -->
                   <div style="width: 100px; height: 60px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px;">
-                    <img id="preview-colored-img" src="${logoColoredData || logoColoredPath}" alt="Coloured Logo" style="max-height: 52px; max-width: 90px; object-fit: contain;">
+                    <img id="preview-colored-img" src="${resolvedColoredSrc}" alt="Coloured Logo" style="max-height: 52px; max-width: 90px; object-fit: contain;">
                   </div>
                   <div style="flex: 1; min-width: 180px;">
                     <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
@@ -1505,7 +1523,7 @@ const Auth = {
                 <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                   <!-- Preview Box with dark background matching sidebar -->
                   <div style="width: 100px; height: 60px; background: #0f172a; border: 1px dashed #475569; border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px;">
-                    <img id="preview-white-img" src="${logoWhiteData || logoWhitePath}" alt="White Logo" style="max-height: 52px; max-width: 90px; object-fit: contain;">
+                    <img id="preview-white-img" src="${resolvedWhiteSrc}" alt="White Logo" style="max-height: 52px; max-width: 90px; object-fit: contain;">
                   </div>
                   <div style="flex: 1; min-width: 180px;">
                     <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
@@ -1687,7 +1705,7 @@ const Auth = {
               </div>
               <div style="background: #0f172a; color: white; padding: 0.85rem; display: flex; align-items: center; gap: 0.75rem;">
                 <div class="brand-icon" style="background: transparent; border: none; box-shadow: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0;" id="prev-sidebar-logo">
-                  <img src="${logoWhiteData || logoWhitePath}" alt="White Logo" style="width: 100%; height: 100%; object-fit: contain; border: none; box-shadow: none;">
+                  <img src="${resolvedWhiteSrc}" alt="White Logo" style="width: 100%; height: 100%; object-fit: contain; border: none; box-shadow: none;">
                 </div>
                 <div>
                   <div style="font-weight: 700; font-size: 0.95rem; color: white;" id="prev-glob-name">${g.name || 'Bagan Medical Hall'}</div>
@@ -1703,7 +1721,7 @@ const Auth = {
               </div>
               <div style="background: white; padding: 0.85rem; font-family: monospace; font-size: 0.75rem; color: black; line-height: 1.35;">
                 <div id="prev-receipt-logo-wrap" style="text-align: center; margin-bottom: 4px;">
-                  <img id="prev-receipt-logo" src="${logoColoredData || logoColoredPath}" alt="Coloured Logo" style="max-height: 38px; max-width: 120px; object-fit: contain;">
+                  <img id="prev-receipt-logo" src="${resolvedColoredSrc}" alt="Coloured Logo" style="max-height: 38px; max-width: 120px; object-fit: contain;">
                 </div>
                 <div style="text-align: center; font-weight: bold; font-size: 0.85rem;" id="prev-receipt-name">${g.name || 'Bagan Medical Hall'}</div>
                 <div style="text-align: center; font-size: 0.68rem; color: #475569;" id="prev-receipt-tagline">${g.tagline || ''}</div>
@@ -1723,7 +1741,7 @@ const Auth = {
               </div>
               <div style="background: white; padding: 0.85rem; text-align: center;">
                 <div style="width: 52px; height: 52px; margin: 0 auto 4px auto; display: flex; align-items: center; justify-content: center;">
-                  <img id="prev-login-logo" src="${logoColoredData || logoColoredPath}" alt="Coloured Logo" style="max-height: 48px; max-width: 48px; object-fit: contain;">
+                  <img id="prev-login-logo" src="${resolvedColoredSrc}" alt="Coloured Logo" style="max-height: 48px; max-width: 48px; object-fit: contain;">
                 </div>
                 <div style="font-weight: 800; font-size: 0.95rem; color: #0f172a;" id="prev-login-name">${g.name || 'Bagan Medical Hall'}</div>
                 <div style="font-size: 0.72rem; color: #64748b;" id="prev-login-tagline">${g.tagline || ''}</div>

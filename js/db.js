@@ -1258,12 +1258,33 @@ class PharmacyDatabase {
             try { localStorage.setItem('bmh_active_logo_fallback', cachedFb); } catch (_) {}
           }
 
-          if (!parsed.globalSettings.logoColoredData || parsed.globalSettings.logoColoredData.indexOf('utf8') > -1 || parsed.globalSettings.logoColoredData.indexOf('<svg') > -1) {
-            parsed.globalSettings.logoColoredData = cachedCol || DEFAULT_COLORED_LOGO_DATA_URI;
+          // Do not force default SVG fallback data URI over a custom uploaded logo
+          const hasCustomColoredLogo = Boolean(
+            parsed.globalSettings.logoColored &&
+            !/default-logo-colored\.svg$/i.test(parsed.globalSettings.logoColored) &&
+            !/bagan-medical-hall-logo\.(webp|png)$/i.test(parsed.globalSettings.logoColored)
+          );
+          if (!hasCustomColoredLogo) {
+            if (!parsed.globalSettings.logoColoredData || parsed.globalSettings.logoColoredData.indexOf('utf8') > -1 || parsed.globalSettings.logoColoredData.indexOf('<svg') > -1) {
+              parsed.globalSettings.logoColoredData = cachedCol || DEFAULT_COLORED_LOGO_DATA_URI;
+            }
+          } else if (parsed.globalSettings.logoColoredData === DEFAULT_COLORED_LOGO_DATA_URI) {
+            parsed.globalSettings.logoColoredData = '';
           }
-          if (!parsed.globalSettings.logoWhiteData || parsed.globalSettings.logoWhiteData.indexOf('utf8') > -1 || parsed.globalSettings.logoWhiteData.indexOf('<svg') > -1) {
-            parsed.globalSettings.logoWhiteData = cachedWhite || DEFAULT_WHITE_LOGO_DATA_URI;
+
+          const hasCustomWhiteLogo = Boolean(
+            parsed.globalSettings.logoWhite &&
+            !/default-logo-white\.svg$/i.test(parsed.globalSettings.logoWhite) &&
+            !/bagan-medical-hall-logo\.(webp|png)$/i.test(parsed.globalSettings.logoWhite)
+          );
+          if (!hasCustomWhiteLogo) {
+            if (!parsed.globalSettings.logoWhiteData || parsed.globalSettings.logoWhiteData.indexOf('utf8') > -1 || parsed.globalSettings.logoWhiteData.indexOf('<svg') > -1) {
+              parsed.globalSettings.logoWhiteData = cachedWhite || DEFAULT_WHITE_LOGO_DATA_URI;
+            }
+          } else if (parsed.globalSettings.logoWhiteData === DEFAULT_WHITE_LOGO_DATA_URI) {
+            parsed.globalSettings.logoWhiteData = '';
           }
+
           if (!parsed.globalSettings.fallbackLogoData || parsed.globalSettings.fallbackLogoData.indexOf('utf8') > -1 || parsed.globalSettings.fallbackLogoData.indexOf('<svg') > -1) {
             parsed.globalSettings.fallbackLogoData = cachedFb || DEFAULT_FALLBACK_LOGO_DATA_URI;
           }
@@ -1466,27 +1487,63 @@ class PharmacyDatabase {
       this.data.globalSettings.logoColored = settings.logoColored;
       this.data.globalSettings.logoImage = settings.logoColored;
       if (this.data.loginPageSettings) this.data.loginPageSettings.logoColored = settings.logoColored;
+      if (!/default-logo-colored\.svg$/i.test(settings.logoColored)) {
+        if (this.data.globalSettings.logoColoredData === DEFAULT_COLORED_LOGO_DATA_URI) {
+          this.data.globalSettings.logoColoredData = '';
+        }
+        try { localStorage.removeItem('bmh_active_logo_colored'); } catch (_) {}
+      }
     }
     if (settings.logoColoredData !== undefined) {
-      this.data.globalSettings.logoColoredData = settings.logoColoredData;
-      this.data.globalSettings.logoData = settings.logoColoredData;
-      if (this.data.loginPageSettings) this.data.loginPageSettings.logoColoredData = settings.logoColoredData;
-      try {
-        if (settings.logoColoredData) localStorage.setItem('bmh_active_logo_colored', settings.logoColoredData);
-        else localStorage.removeItem('bmh_active_logo_colored');
-      } catch (_) {}
+      const isCustomColored = Boolean(
+        this.data.globalSettings.logoColored &&
+        !/default-logo-colored\.svg$/i.test(this.data.globalSettings.logoColored) &&
+        !/bagan-medical-hall-logo\.(webp|png)$/i.test(this.data.globalSettings.logoColored)
+      );
+      if (isCustomColored && (settings.logoColoredData === DEFAULT_COLORED_LOGO_DATA_URI || (settings.logoColoredData && settings.logoColoredData.startsWith('data:image/svg')))) {
+        this.data.globalSettings.logoColoredData = '';
+        this.data.globalSettings.logoData = '';
+        if (this.data.loginPageSettings) this.data.loginPageSettings.logoColoredData = '';
+        try { localStorage.removeItem('bmh_active_logo_colored'); } catch (_) {}
+      } else {
+        this.data.globalSettings.logoColoredData = settings.logoColoredData;
+        this.data.globalSettings.logoData = settings.logoColoredData;
+        if (this.data.loginPageSettings) this.data.loginPageSettings.logoColoredData = settings.logoColoredData;
+        try {
+          if (settings.logoColoredData) localStorage.setItem('bmh_active_logo_colored', settings.logoColoredData);
+          else localStorage.removeItem('bmh_active_logo_colored');
+        } catch (_) {}
+      }
     }
     if (settings.logoWhite) {
       this.data.globalSettings.logoWhite = settings.logoWhite;
       if (this.data.loginPageSettings) this.data.loginPageSettings.logoWhite = settings.logoWhite;
+      if (!/default-logo-white\.svg$/i.test(settings.logoWhite)) {
+        if (this.data.globalSettings.logoWhiteData === DEFAULT_WHITE_LOGO_DATA_URI) {
+          this.data.globalSettings.logoWhiteData = '';
+        }
+        try { localStorage.removeItem('bmh_active_logo_white'); } catch (_) {}
+      }
     }
     if (settings.logoWhiteData !== undefined) {
-      this.data.globalSettings.logoWhiteData = settings.logoWhiteData;
-      if (this.data.loginPageSettings) this.data.loginPageSettings.logoWhiteData = settings.logoWhiteData;
-      try {
-        if (settings.logoWhiteData) localStorage.setItem('bmh_active_logo_white', settings.logoWhiteData);
-        else localStorage.removeItem('bmh_active_logo_white');
-      } catch (_) {}
+      const isCustomWhite = Boolean(
+        this.data.globalSettings.logoWhite &&
+        !/default-logo-white\.svg$/i.test(this.data.globalSettings.logoWhite) &&
+        !/bagan-medical-hall-logo\.(webp|png)$/i.test(this.data.globalSettings.logoWhite)
+      );
+      if (isCustomWhite && (settings.logoWhiteData === DEFAULT_WHITE_LOGO_DATA_URI || (settings.logoWhiteData && settings.logoWhiteData.startsWith('data:image/svg')))) {
+        this.data.globalSettings.logoWhiteData = '';
+        if (this.data.loginPageSettings) this.data.loginPageSettings.logoWhiteData = '';
+        try { localStorage.removeItem('bmh_active_logo_white'); } catch (_) {}
+      } else {
+        this.data.globalSettings.logoWhiteData = settings.logoWhiteData;
+        this.data.globalSettings.logoWhite = settings.logoWhite || this.data.globalSettings.logoWhite;
+        if (this.data.loginPageSettings) this.data.loginPageSettings.logoWhiteData = settings.logoWhiteData;
+        try {
+          if (settings.logoWhiteData) localStorage.setItem('bmh_active_logo_white', settings.logoWhiteData);
+          else localStorage.removeItem('bmh_active_logo_white');
+        } catch (_) {}
+      }
     }
     if (settings.fallbackLogoImage) {
       this.data.globalSettings.fallbackLogoImage = settings.fallbackLogoImage;

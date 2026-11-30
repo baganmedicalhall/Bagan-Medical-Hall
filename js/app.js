@@ -9,24 +9,22 @@ const App = {
   DEFAULT_WHITE_LOGO_DATA_URI: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCI+CiAgPCEtLSBXaGl0ZSBQaGFybWFjeSBMb2dvOiBPcHRpbWl6ZWQgZm9yIERhcmsgQmFja2dyb3VuZHMgKFNpZGViYXIsIERhcmsgSGVhZGVycykgLS0+CiAgPHBhdGggZD0iTTQyIDggSDU4IFYyNCBINzQgVjQwIEg1OCBWNTYgSDQyIFY0MCBIMjYgVjI0IEg0MiBaIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMjUiIC8+CiAgPHBhdGggZD0iTTI2IDg0IFYyNCBINDggQzYwIDI0IDY4IDMxIDY4IDQxIEM2OCA1MSA2MCA1OCA0OCA1OCBIMjYgTTQ0IDU4IEw2OCA4NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgLz4KICA8bGluZSB4MT0iNjAiIHkxPSI2MiIgeDI9IjgyIiB5Mj0iODQiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1vcGFjaXR5PSIwLjg1IiAvPgogIDxsaW5lIHgxPSI4MiIgeTE9IjYyIiB4Mj0iNjAiIHkyPSI4NCIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW9wYWNpdHk9IjAuODUiIC8+Cjwvc3ZnPgo=',
   DEFAULT_FALLBACK_LOGO_DATA_URI: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCI+CiAgPCEtLSBGYWxsYmFjayBFbWJsZW06IENhZHVjZXVzIC8gUnggQ3Jvc3MgTWluaW1hbCAtLT4KICA8Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDI4NGM3IiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1kYXNoYXJyYXk9IjYsNCIgLz4KICA8cGF0aCBkPSJNNDQgMjYgSDU2IFY0NCBINzQgVjU2IEg1NiBWNzQgSDQ0IFY1NiBIMjYgVjQ0IEg0NCBaIiBmaWxsPSIjMDI4NGM3IiAvPgo8L3N2Zz4K',
 
-  init() {
-    // Apply dynamic theme colors from settings
-    const global = pharmacyDB.data.globalSettings || {};
+  async init() {
+    // 1. Fetch authoritative server branding & logo settings BEFORE auth & rendering
+    await this.fetchServerSettings();
+
+    // 2. Apply dynamic theme colors from authoritative settings
+    const global = (typeof pharmacyDB !== 'undefined' && pharmacyDB.data && pharmacyDB.data.globalSettings) ? pharmacyDB.data.globalSettings : {};
     this.applyThemeColors(global.primaryColor || '#0284c7', global.secondaryColor || '#0f766e');
 
-    // Hydrate media assets from IndexedDB BaganMediaStore & server
+    // 3. Hydrate media assets from IndexedDB BaganMediaStore & server in background
     if (typeof pharmacyDB !== 'undefined' && pharmacyDB.hydrateMediaLibrary) {
       pharmacyDB.hydrateMediaLibrary().then(() => {
         this.refreshBrandLogos();
       });
     }
 
-    // Fetch authoritative server branding & logos immediately
-    this.fetchServerSettings().then(() => {
-      this.refreshBrandLogos();
-    });
-
-    // Sync media assets from server website_images/
+    // 4. Sync media assets from server website_images/
     this.syncMediaLibraryFromServer();
 
     POS.init();
@@ -118,8 +116,9 @@ const App = {
       });
     }
 
-    // Initial Auth & Render
-    Auth.init();
+    // Initial Auth & Render (Authoritative server branding guaranteed loaded)
+    await Auth.init();
+    this.refreshBrandLogos();
   },
 
   navigate(viewName) {
@@ -166,6 +165,7 @@ const App = {
     }
 
     this.currentView = viewName;
+    this.refreshBrandLogos();
 
     // Close sidebar drawer if open on mobile
     if (window.innerWidth < 992) {
@@ -926,26 +926,41 @@ const App = {
       return { type: 'text', content: g.logo || 'BMH', fallbackText: g.logo || 'BMH' };
     }
 
-    const fallbackImg = (g.fallbackLogoData && g.fallbackLogoData.indexOf('utf8') === -1) ? g.fallbackLogoData : (this.DEFAULT_FALLBACK_LOGO_DATA_URI || 'website_images/default-logo-fallback.svg');
     const fallbackText = g.logo || 'BMH';
     const fallbackType = g.fallbackType || 'image';
 
     if (bgType === 'dark') {
       // Dark Background (e.g. #0f172a sidebar) -> prefers White Logo
-      let src = g.logoWhiteData;
-      if (src && (src.indexOf('utf8') > -1 || src.indexOf('<svg') > -1)) {
-        src = this.DEFAULT_WHITE_LOGO_DATA_URI;
-      }
-      if (!src && g.logoWhite && g.logoWhite.startsWith('data:')) {
+      let src = '';
+
+      // 1. Authoritative custom path check (takes top priority over default SVG data URIs)
+      const isCustomWhite = Boolean(
+        g.logoWhite &&
+        !/default-logo-white\.svg$/i.test(g.logoWhite) &&
+        !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoWhite)
+      );
+
+      if (isCustomWhite) {
+        src = g.logoWhite;
+      } else if (g.logoWhiteData && g.logoWhiteData !== this.DEFAULT_WHITE_LOGO_DATA_URI && !g.logoWhiteData.startsWith('data:image/svg')) {
+        src = g.logoWhiteData;
+      } else if (g.logoWhite && g.logoWhite.startsWith('data:')) {
         src = g.logoWhite;
       }
+
+      // 2. Check indexed mediaLibrary for offline dataUrl if path not yet resolved
       if (!src && g.logoWhite && typeof pharmacyDB !== 'undefined' && pharmacyDB.data && Array.isArray(pharmacyDB.data.mediaLibrary)) {
         const found = pharmacyDB.data.mediaLibrary.find(m => (m.path === g.logoWhite || m.filename === g.logoWhite) && m.dataUrl && m.dataUrl.indexOf('utf8') === -1);
-        if (found) src = found.dataUrl;
+        if (found && found.dataUrl && found.dataUrl !== this.DEFAULT_WHITE_LOGO_DATA_URI) {
+          src = found.dataUrl;
+        }
       }
+
+      // 3. Fallback to default white SVG if no custom logo is configured
       if (!src) {
-        src = (g.logoWhite && !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoWhite) && g.logoWhite !== 'website_images/default-logo-white.svg') ? g.logoWhite : 'website_images/default-logo-white.svg';
+        src = (g.logoWhite && !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoWhite)) ? g.logoWhite : 'website_images/default-logo-white.svg';
       }
+
       return {
         type: 'image',
         src: src,
@@ -955,20 +970,36 @@ const App = {
       };
     } else {
       // Light Background (e.g. login card, white receipt) -> prefers Coloured Logo
-      let src = g.logoColoredData;
-      if (src && (src.indexOf('utf8') > -1 || src.indexOf('<svg') > -1)) {
-        src = this.DEFAULT_COLORED_LOGO_DATA_URI;
-      }
-      if (!src && g.logoColored && g.logoColored.startsWith('data:')) {
+      let src = '';
+
+      // 1. Authoritative custom path check (takes top priority over default SVG data URIs)
+      const isCustomColored = Boolean(
+        g.logoColored &&
+        !/default-logo-colored\.svg$/i.test(g.logoColored) &&
+        !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoColored)
+      );
+
+      if (isCustomColored) {
+        src = g.logoColored;
+      } else if (g.logoColoredData && g.logoColoredData !== this.DEFAULT_COLORED_LOGO_DATA_URI && !g.logoColoredData.startsWith('data:image/svg')) {
+        src = g.logoColoredData;
+      } else if (g.logoColored && g.logoColored.startsWith('data:')) {
         src = g.logoColored;
       }
+
+      // 2. Check indexed mediaLibrary for offline dataUrl if path not yet resolved
       if (!src && g.logoColored && typeof pharmacyDB !== 'undefined' && pharmacyDB.data && Array.isArray(pharmacyDB.data.mediaLibrary)) {
         const found = pharmacyDB.data.mediaLibrary.find(m => (m.path === g.logoColored || m.filename === g.logoColored) && m.dataUrl && m.dataUrl.indexOf('utf8') === -1);
-        if (found) src = found.dataUrl;
+        if (found && found.dataUrl && found.dataUrl !== this.DEFAULT_COLORED_LOGO_DATA_URI) {
+          src = found.dataUrl;
+        }
       }
+
+      // 3. Fallback to default colored SVG if no custom logo is configured
       if (!src) {
-        src = (g.logoColored && !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoColored) && g.logoColored !== 'website_images/default-logo-colored.svg') ? g.logoColored : 'website_images/default-logo-colored.svg';
+        src = (g.logoColored && !/bagan-medical-hall-logo\.(webp|png)$/i.test(g.logoColored)) ? g.logoColored : 'website_images/default-logo-colored.svg';
       }
+
       return {
         type: 'image',
         src: src,
