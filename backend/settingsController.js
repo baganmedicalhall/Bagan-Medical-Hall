@@ -352,10 +352,15 @@ export function createUpdateSettings({ pool = defaultPool, uploadDir = null } = 
         console.warn('[SETTINGS] Audit log recording deferred:', auditErr.message);
       }
     } catch (dbErr) {
-      console.warn('[SETTINGS] Database persistence warning:', dbErr.message);
+      console.error('[SETTINGS] Database persistence failed:', dbErr.message);
+      return res.status(500).json({
+        status: 'error',
+        code: 'PERSISTENCE_FAILED',
+        message: 'Failed to persist branding settings to the database.',
+      });
     }
 
-    // 5. Atomic persistence to filesystem settings.json
+    // 5. Atomic persistence to filesystem settings.json (secondary synchronized copy)
     try {
       if (!fs.existsSync(targetDir)) {
         fs.mkdirSync(targetDir, { recursive: true });
@@ -374,7 +379,7 @@ export function createUpdateSettings({ pool = defaultPool, uploadDir = null } = 
       fs.writeFileSync(tempPath, JSON.stringify(mergedDiskSettings, null, 2), 'utf8');
       fs.renameSync(tempPath, settingsFilePath);
     } catch (fileErr) {
-      console.error('[SETTINGS] Failed to save settings to disk:', fileErr.message);
+      console.error('[SETTINGS] Failed to save secondary settings copy to disk:', fileErr.message);
     }
 
     return res.json({

@@ -308,6 +308,46 @@ async function runTests() {
     assert(mockPool.auditLogs[0].action === 'branding_update', 'Audit log action is "branding_update"');
     assert(mockPool.auditLogs[0].adminId === 'usr-admin-1', 'Audit log adminId matches authenticated admin');
 
+    // 3.7 PostgreSQL failure returns HTTP 500 (Fail-Closed)
+    const failingDbPool = {
+      query: async (sql) => {
+        if (sql.toLowerCase().includes('from media_files')) {
+          return { rows: [{ id: 'med-01', filename: 'existing-disk-logo.webp' }] };
+        }
+        if (sql.toLowerCase().includes('insert into system_settings')) {
+          throw new Error('connection to server at "postgres-staging.internal" (10.0.0.5) failed: Connection refused');
+        }
+        return { rows: [] };
+      },
+    };
+
+    const failClosedUploadDir = path.join(testTempDir, 'fail_closed_test_dir');
+    fs.mkdirSync(failClosedUploadDir, { recursive: true });
+    const initialSettingsJson = { pharmacyName: 'Unchanged Baseline Pharmacy', logoColored: 'website_images/default-logo-colored.svg' };
+    fs.writeFileSync(path.join(failClosedUploadDir, 'settings.json'), JSON.stringify(initialSettingsJson, null, 2), 'utf8');
+
+    const failingUpdateSettings = createUpdateSettings({ pool: failingDbPool, uploadDir: failClosedUploadDir });
+    const failingReq = {
+      user: { id: 'usr-admin-1', username: 'superadmin', isSuperAdmin: true },
+      body: {
+        pharmacyName: 'Should Not Persist On Failure',
+        logoColored: 'website_images/existing-disk-logo.webp',
+      },
+    };
+    const failingRes = createMockRes();
+    await failingUpdateSettings(failingReq, failingRes);
+
+    assert(failingRes.statusCode === 500, 'PostgreSQL failure returns HTTP 500');
+    assert(failingRes.body.status === 'error', 'PostgreSQL failure reports status "error"');
+    assert(failingRes.body.code === 'PERSISTENCE_FAILED', 'PostgreSQL failure returns code "PERSISTENCE_FAILED"');
+    assert(failingRes.body.message === 'Failed to persist branding settings to the database.', 'PostgreSQL failure returns safe client error message');
+    assert(!JSON.stringify(failingRes.body).includes('postgres-staging.internal'), 'Raw database errors and hostnames are not exposed in response');
+
+    // 3.8 PostgreSQL failure does NOT write or modify settings.json
+    const diskContentAfterFailure = JSON.parse(fs.readFileSync(path.join(failClosedUploadDir, 'settings.json'), 'utf8'));
+    assert(diskContentAfterFailure.pharmacyName === 'Unchanged Baseline Pharmacy', 'PostgreSQL failure preserves untouched settings.json on disk');
+    assert(diskContentAfterFailure.pharmacyName !== 'Should Not Persist On Failure', 'Failed update was NOT written to filesystem settings.json');
+
     // -----------------------------------------------------------------
     // TEST GROUP 4: Multi-Browser & Incognito Simulation
     // -----------------------------------------------------------------
