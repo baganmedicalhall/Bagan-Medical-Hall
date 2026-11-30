@@ -3140,6 +3140,10 @@ const Auth = {
         if (typeof App !== 'undefined' && App.saveLogoSettingsToServer) {
           App.saveLogoSettingsToServer({
             pharmacyName: name,
+            name,
+            tagline,
+            primaryColor,
+            secondaryColor,
             logoColored,
             logoWhite,
             fallbackLogoImage,
@@ -3346,6 +3350,7 @@ const Auth = {
         if (typeof App !== 'undefined' && App.refreshBrandLogos) App.refreshBrandLogos();
         if (typeof App !== 'undefined' && App.saveLogoSettingsToServer) {
           App.saveLogoSettingsToServer({
+            pharmacyName: pharmacyDB.data.globalSettings.name || 'Bagan Medical Hall',
             logoColored: path,
             logoWhite: pharmacyDB.data.globalSettings.logoWhite,
             fallbackLogoImage: pharmacyDB.data.globalSettings.fallbackLogoImage,
@@ -3371,6 +3376,7 @@ const Auth = {
         if (typeof App !== 'undefined' && App.refreshBrandLogos) App.refreshBrandLogos();
         if (typeof App !== 'undefined' && App.saveLogoSettingsToServer) {
           App.saveLogoSettingsToServer({
+            pharmacyName: pharmacyDB.data.globalSettings.name || 'Bagan Medical Hall',
             logoWhite: path,
             logoColored: pharmacyDB.data.globalSettings.logoColored,
             fallbackLogoImage: pharmacyDB.data.globalSettings.fallbackLogoImage,
@@ -3395,6 +3401,7 @@ const Auth = {
         if (typeof App !== 'undefined' && App.refreshBrandLogos) App.refreshBrandLogos();
         if (typeof App !== 'undefined' && App.saveLogoSettingsToServer) {
           App.saveLogoSettingsToServer({
+            pharmacyName: pharmacyDB.data.globalSettings.name || 'Bagan Medical Hall',
             fallbackLogoImage: path,
             logoColored: pharmacyDB.data.globalSettings.logoColored,
             logoWhite: pharmacyDB.data.globalSettings.logoWhite,

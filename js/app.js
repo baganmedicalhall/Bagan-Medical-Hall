@@ -21,6 +21,11 @@ const App = {
       });
     }
 
+    // Fetch authoritative server branding & logos immediately
+    this.fetchServerSettings().then(() => {
+      this.refreshBrandLogos();
+    });
+
     // Sync media assets from server website_images/
     this.syncMediaLibraryFromServer();
 
@@ -743,49 +748,80 @@ const App = {
   },
 
   /* -------------------------------------------------------------
-   * SYNC MEDIA LIBRARY & SETTINGS FROM website_images/ DIRECTORY
-   * Directly queries website_images/images.json and website_images/settings.json
-   * so that ANY new browser, incognito window, or device immediately gets all
-   * uploaded assets and active logos permanently without relying on PHP.
+   * FETCH SERVER BRANDING & LOGO SETTINGS
+   * Authoritative source of truth for all browsers & incognito sessions.
+   * ------------------------------------------------------------- */
+  async fetchServerSettings() {
+    try {
+      let settings = null;
+
+      // 1. Authoritative Backend API (/api/settings)
+      try {
+        const response = await fetch('/api/settings', { cache: 'no-cache' });
+        if (response.ok) {
+          const data = await response.json();
+          settings = data.settings || data;
+        }
+      } catch (apiErr) {
+        console.warn('API /api/settings unreachable, attempting fallback:', apiErr.message);
+      }
+
+      // 2. Static filesystem fallback (website_images/settings.json)
+      if (!settings) {
+        const fallbackRes = await fetch('website_images/settings.json', { cache: 'no-cache' });
+        if (fallbackRes.ok) {
+          settings = await fallbackRes.json();
+        }
+      }
+
+      if (settings && typeof pharmacyDB !== 'undefined') {
+        const update = {};
+        if (settings.pharmacyName || settings.name) {
+          update.name = settings.pharmacyName || settings.name;
+        }
+        if (settings.tagline) update.tagline = settings.tagline;
+        if (settings.logoType) update.logoType = settings.logoType;
+        if (settings.logoColored) {
+          update.logoColored = settings.logoColored;
+          update.logoImage = settings.logoColored;
+        }
+        if (settings.logoWhite) update.logoWhite = settings.logoWhite;
+        if (settings.fallbackLogoImage) update.fallbackLogoImage = settings.fallbackLogoImage;
+        if (settings.primaryColor) update.primaryColor = settings.primaryColor;
+        if (settings.secondaryColor) update.secondaryColor = settings.secondaryColor;
+
+        if (Object.keys(update).length > 0) {
+          pharmacyDB.updateGlobalSettings(update);
+          if (update.primaryColor || update.secondaryColor) {
+            this.applyThemeColors(
+              pharmacyDB.data.globalSettings.primaryColor,
+              pharmacyDB.data.globalSettings.secondaryColor
+            );
+          }
+          this.refreshBrandLogos();
+        }
+        return settings;
+      }
+    } catch (error) {
+      console.warn('Could not load website logo settings:', error);
+    }
+    return null;
+  },
+
+  /* -------------------------------------------------------------
+   * SYNC MEDIA LIBRARY & SETTINGS FROM SERVER
+   * Authoritative sync so ANY new browser, incognito window, or device
+   * immediately gets all uploaded assets and active logos permanently.
    * ------------------------------------------------------------- */
   async syncMediaLibraryFromServer() {
     let syncedAny = false;
     let fileCount = 0;
     let authRequired = !this.getMediaAdminToken();
 
-    // Preserve existing static logo settings.
-    try {
-      const settingsResponse = await fetch('website_images/settings.json');
-      if (settingsResponse.ok) {
-        const settings = await settingsResponse.json();
-        if (settings) {
-          // Static settings provide defaults only; never overwrite saved logo choices.
-          const currentLogos = pharmacyDB.data.globalSettings || {};
-          const logoDefaults = {};
+    // 1. Fetch authoritative server branding & logo settings
+    await this.fetchServerSettings();
 
-          if (!currentLogos.logoColored && settings.logoColored) {
-            logoDefaults.logoColored = settings.logoColored;
-          }
-          if (!currentLogos.logoWhite && settings.logoWhite) {
-            logoDefaults.logoWhite = settings.logoWhite;
-          }
-          if (!currentLogos.logoImage && settings.logoColored) {
-            logoDefaults.logoImage = settings.logoColored;
-          }
-          if (!currentLogos.fallbackLogoImage && settings.fallbackLogoImage) {
-            logoDefaults.fallbackLogoImage = settings.fallbackLogoImage;
-          }
-
-          if (Object.keys(logoDefaults).length) {
-            pharmacyDB.updateGlobalSettings(logoDefaults);
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Could not load website logo settings:', error);
-    }
-
-    // Private media is fetched only after administrator login.
+    // 2. Private media is fetched only after administrator login.
     if (!authRequired) {
       try {
         const response = await this.mediaAdminFetch('/api/admin/media');
@@ -839,10 +875,29 @@ const App = {
   },
 
   async saveLogoSettingsToServer(settings) {
-    // The current backend has no logo-settings endpoint.
-    // Logo assignments are still saved locally through pharmacyDB.
-    console.info('Logo settings are stored in this browser; server-side logo settings are not configured.');
-    return false;
+    try {
+      const response = await this.mediaAdminFetch('/api/settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(settings),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.status !== 'ok') {
+        throw new Error(data.message || `Server responded with HTTP ${response.status}`);
+      }
+
+      console.info('Logo settings successfully synchronized to server.');
+      return true;
+    } catch (error) {
+      console.error('Error saving logo settings to server:', error);
+      if (typeof this.showToast === 'function') {
+        this.showToast('Server sync warning: ' + error.message, 'warning');
+      }
+      return false;
+    }
   },
 
   /* -------------------------------------------------------------

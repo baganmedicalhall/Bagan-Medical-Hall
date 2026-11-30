@@ -559,13 +559,27 @@ export async function updateMedia(req, res) {
  * Multi-Tier Reference Check: Scans database and filesystem references.
  *
  * @param {string} filename Base filename (e.g. 'logo-main.webp')
+ * @param {object|null} [targetPoolOrOptions] Optional mock pool or options { pool, uploadDir }
  * @returns {Promise<{ isReferenced: boolean, reason?: string, source?: string }>}
  */
-export async function checkMediaReferences(filename) {
+export async function checkMediaReferences(filename, targetPoolOrOptions = null) {
   if (!filename || typeof filename !== 'string') {
     return { isReferenced: false };
   }
 
+  let customPool = null;
+  let customUploadDir = null;
+
+  if (targetPoolOrOptions) {
+    if (typeof targetPoolOrOptions.query === 'function') {
+      customPool = targetPoolOrOptions;
+    } else if (typeof targetPoolOrOptions === 'object') {
+      customPool = targetPoolOrOptions.pool || null;
+      customUploadDir = targetPoolOrOptions.uploadDir || null;
+    }
+  }
+
+  const queryFn = customPool && typeof customPool.query === 'function' ? customPool.query.bind(customPool) : dbQuery;
   const cleanName = path.basename(filename).toLowerCase();
 
   // Tier 0: Critical Protected System Assets
@@ -579,10 +593,10 @@ export async function checkMediaReferences(filename) {
 
   // Tier 1: Check Database System Settings (system_settings table)
   try {
-    const settingsRes = await dbQuery(
+    const settingsRes = await queryFn(
       `SELECT key, value FROM system_settings 
-       WHERE key IN ('logoColored', 'logoWhite', 'fallbackLogoImage', 'logoImage', 'favicon')
-          OR value ILIKE $1 
+       WHERE (key IN ('logoColored', 'logoWhite', 'fallbackLogoImage', 'logoImage', 'favicon', 'branding')
+          AND value::text ILIKE $1)
        LIMIT 1`,
       [`%${cleanName}%`]
     );
@@ -601,9 +615,10 @@ export async function checkMediaReferences(filename) {
 
   // Tier 2: Check Filesystem Settings (settings.json in ROOT_MEDIA_DIR or website_images)
   const candidateSettingsPaths = [
+    customUploadDir ? path.join(customUploadDir, 'settings.json') : null,
     path.join(ROOT_MEDIA_DIR, 'settings.json'),
     path.join(process.cwd(), 'website_images', 'settings.json'),
-  ];
+  ].filter(Boolean);
 
   for (const settingsPath of candidateSettingsPaths) {
     if (fs.existsSync(settingsPath)) {
@@ -611,10 +626,11 @@ export async function checkMediaReferences(filename) {
         const raw = fs.readFileSync(settingsPath, 'utf8');
         const settings = JSON.parse(raw);
         for (const [key, val] of Object.entries(settings)) {
-          if (typeof val === 'string' && val.toLowerCase().includes(cleanName)) {
+          const valStr = typeof val === 'object' && val !== null ? JSON.stringify(val) : String(val || '');
+          if (valStr.toLowerCase().includes(cleanName)) {
             return {
               isReferenced: true,
-              reason: `Referenced as "${key}" in settings.json (${val}).`,
+              reason: `Referenced as "${key}" in settings.json (${valStr.slice(0, 50)}).`,
               source: 'filesystem:settings.json',
             };
           }
@@ -627,7 +643,7 @@ export async function checkMediaReferences(filename) {
 
   // Tier 3: Check Medicine Catalogue in Database (medicines table image column)
   try {
-    const medRes = await dbQuery(
+    const medRes = await queryFn(
       `SELECT id, name FROM medicines 
        WHERE image ILIKE $1 
        LIMIT 1`,

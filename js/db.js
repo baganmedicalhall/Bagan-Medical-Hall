@@ -905,7 +905,7 @@ const DEFAULT_LOGIN_PAGE_SETTINGS = {
   tagline: 'Your Trusted Pharmacy & Clinical Dispensary',
   announcement: 'Welcome to Bagan Medical Hall. Please verify temperature logs and prescriptions carefully.',
   logoText: 'BMH',
-  logoImage: 'website_images/bagan-medical-hall-logo.webp',
+  logoImage: 'website_images/default-logo-colored.svg',
   logoType: 'image',
   showTestCredentials: false,
   primaryColor: '#0284c7',
@@ -1267,12 +1267,12 @@ class PharmacyDatabase {
           if (!parsed.globalSettings.fallbackLogoData || parsed.globalSettings.fallbackLogoData.indexOf('utf8') > -1 || parsed.globalSettings.fallbackLogoData.indexOf('<svg') > -1) {
             parsed.globalSettings.fallbackLogoData = cachedFb || DEFAULT_FALLBACK_LOGO_DATA_URI;
           }
-          if (!parsed.globalSettings.logoColored || parsed.globalSettings.logoColored === 'website_images/default-logo-colored.svg') {
-            parsed.globalSettings.logoColored = 'website_images/bagan-medical-hall-logo.webp';
-            parsed.globalSettings.logoImage = 'website_images/bagan-medical-hall-logo.webp';
+          if (!parsed.globalSettings.logoColored || parsed.globalSettings.logoColored === 'website_images/bagan-medical-hall-logo.webp') {
+            parsed.globalSettings.logoColored = 'website_images/default-logo-colored.svg';
+            parsed.globalSettings.logoImage = 'website_images/default-logo-colored.svg';
           }
-          if (!parsed.globalSettings.logoWhite || parsed.globalSettings.logoWhite === 'website_images/default-logo-white.svg') {
-            parsed.globalSettings.logoWhite = 'website_images/bagan-medical-hall-logo.webp';
+          if (!parsed.globalSettings.logoWhite || parsed.globalSettings.logoWhite === 'website_images/bagan-medical-hall-logo.webp') {
+            parsed.globalSettings.logoWhite = 'website_images/default-logo-white.svg';
           }
           parsed.globalSettings.logoData = parsed.globalSettings.logoColoredData;
         }

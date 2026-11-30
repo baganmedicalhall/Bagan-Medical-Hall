@@ -20,6 +20,14 @@ export { validateCorsConfig, isValidOrigin } from './corsConfig.js';
 
 export { authRouter } from './authRoutes.js';
 export { staffRouter } from './staffRoutes.js';
+export { settingsRouter, createSettingsRouter } from './settingsRoutes.js';
+export {
+  getPublicSettings,
+  updateSettings,
+  validateLogoPath,
+  DEFAULT_PUBLIC_SETTINGS,
+  PUBLIC_SETTINGS_WHITELIST,
+} from './settingsController.js';
 export {
   requireAuth,
   requireRole,

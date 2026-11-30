@@ -224,24 +224,19 @@ app.get(['/api/status', '/api/health'], async (req, res) => {
   });
 });
 
-// 2. Settings Save (Authenticated & CSRF Protected)
+// 2. Centralized System Settings & Branding API
 try {
-  const { requireAuth, requirePermission, validateCsrf } = await import('./backend/authMiddleware.js');
-  app.post('/api/settings', requireAuth, requirePermission('branding'), validateCsrf, (req, res) => {
-    try {
-      const settingsPath = path.join(uploadDir, 'settings.json');
-      fs.writeFileSync(settingsPath, JSON.stringify(req.body, null, 2));
-      res.json({ status: 'ok', success: true, message: `Settings saved to ${path.basename(uploadDir)}/settings.json` });
-    } catch (e) {
-      res.status(500).json({ status: 'error', message: e.message });
-    }
-  });
+  const { createSettingsRouter } = await import('./backend/settingsRoutes.js');
+  const { pool } = await import('./backend/db.js');
+  const settingsRouter = createSettingsRouter({ pool, uploadDir });
+  app.use('/api/settings', settingsRouter);
+  app.use('/api/branding', settingsRouter);
 } catch (e) {
   if (isProduction) {
-    console.error('[CRITICAL_STARTUP_ERROR] Settings middleware initialization failed in production:', e.message);
+    console.error('[CRITICAL_STARTUP_ERROR] Settings router initialization failed in production:', e.message);
     process.exit(1);
   }
-  console.warn('[SERVER] Notice: Settings middleware deferred:', e.message);
+  console.warn('[SERVER] Notice: Settings router deferred:', e.message);
 }
 
 // Security Guard: Deny direct HTTP access to internal backend source, database, and config files (SEC-03)
